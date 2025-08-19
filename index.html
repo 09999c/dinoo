@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>🦖 進階小恐龍遊戲</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: sans-serif;
+      background: #f7f7f7;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      transition: background 1s;
+    }
+
+    #game {
+      position: relative;
+      width: 800px;
+      height: 200px;
+      background: #fff;
+      border: 2px solid #333;
+      overflow: hidden;
+    }
+
+    #dino {
+      position: absolute;
+      bottom: 20px;
+      left: 50px;
+      font-size: 50px;
+      transition: bottom 0.05s;
+    }
+
+    .obstacle {
+      position: absolute;
+      font-size: 40px;
+      right: -40px;
+      animation: move 2.5s linear forwards;
+    }
+
+    @keyframes move {
+      from { right: -40px; }
+      to { right: 820px; }
+    }
+
+    #scoreboard {
+      position: absolute;
+      top: 10px;
+      right: 20px;
+      font-size: 18px;
+      font-weight: bold;
+      text-align: right;
+    }
+
+    #message {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 28px;
+      font-weight: bold;
+      color: #333;
+      text-align: center;
+      display: block;
+      white-space: pre-line;
+    }
+  </style>
+</head>
+<body>
+  <div id="game">
+    <div id="dino">🦖</div>
+    <div id="scoreboard">
+      <div id="score">分數：0</div>
+      <div id="highscore">最高分：0</div>
+    </div>
+    <div id="message">按空白鍵開始遊戲</div>
+  </div>
+
+  <script>
+    const dino = document.getElementById("dino");
+    const game = document.getElementById("game");
+    const scoreEl = document.getElementById("score");
+    const highscoreEl = document.getElementById("highscore");
+    const messageEl = document.getElementById("message");
+
+    let isJumping = false;
+    let score = 0;
+    let highScore = localStorage.getItem("highScore") || 0;
+    highscoreEl.textContent = "最高分：" + highScore;
+
+    let gameInterval;
+    let obstacleInterval;
+    let dayNightInterval;
+    let isDay = true;
+    let isPlaying = false;
+
+    function jump() {
+      if (isJumping || !isPlaying) return;
+      isJumping = true;
+      let dinoBottom = parseInt(window.getComputedStyle(dino).bottom);
+
+      // 上升
+      let upInterval = setInterval(() => {
+        if (dinoBottom >= 120) {
+          clearInterval(upInterval);
+
+          // 下落 (更快)
+          let downInterval = setInterval(() => {
+            if (dinoBottom <= 20) {
+              clearInterval(downInterval);
+              isJumping = false;
+              dino.style.bottom = "20px";
+            } else {
+              dinoBottom -= 15;
+              dino.style.bottom = dinoBottom + "px";
+            }
+          }, 20);
+        } else {
+          dinoBottom += 10;
+          dino.style.bottom = dinoBottom + "px";
+        }
+      }, 20);
+    }
+
+    function startGame() {
+      score = 0;
+      scoreEl.textContent = "分數：" + score;
+      messageEl.style.display = "none";
+      isPlaying = true;
+
+      // 清除舊障礙物
+      document.querySelectorAll(".obstacle").forEach(o => o.remove());
+
+      gameInterval = setInterval(() => {
+        score++;
+        scoreEl.textContent = "分數：" + score;
+      }, 200);
+
+      // 隨機生成障礙物
+      obstacleInterval = setInterval(() => {
+        const obstacle = document.createElement("div");
+        obstacle.classList.add("obstacle");
+
+        if (Math.random() < 0.5) {
+          obstacle.textContent = "🌵";
+          obstacle.style.bottom = "20px";
+        } else {
+          obstacle.textContent = "🐦";
+          obstacle.style.bottom = Math.random() < 0.5 ? "80px" : "120px";
+        }
+
+        game.appendChild(obstacle);
+
+        let moveInterval = setInterval(() => {
+          let obstacleRight = parseInt(window.getComputedStyle(obstacle).right);
+          let dinoBottom = parseInt(window.getComputedStyle(dino).bottom);
+
+          if (obstacleRight > 720 && obstacleRight < 770 && dinoBottom < parseInt(obstacle.style.bottom) + 30) {
+            gameOver();
+            clearInterval(moveInterval);
+          }
+
+          if (obstacleRight >= 820) {
+            obstacle.remove();
+            clearInterval(moveInterval);
+          }
+        }, 20);
+      }, 2000);
+
+      // 白天/黑夜切換
+      dayNightInterval = setInterval(() => {
+        isDay = !isDay;
+        document.body.style.background = isDay ? "#f7f7f7" : "#222";
+        game.style.background = isDay ? "#fff" : "#333";
+        game.style.borderColor = isDay ? "#333" : "#fff";
+        scoreEl.style.color = isDay ? "#000" : "#fff";
+        highscoreEl.style.color = isDay ? "#000" : "#fff";
+      }, 10000);
+    }
+
+    function gameOver() {
+      clearInterval(gameInterval);
+      clearInterval(obstacleInterval);
+      clearInterval(dayNightInterval);
+      isPlaying = false;
+
+      // 更新最高分
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem("highScore", highScore);
+        highscoreEl.textContent = "最高分：" + highScore;
+      }
+
+      messageEl.textContent = "遊戲結束！\n按空白鍵重新開始";
+      messageEl.style.display = "block";
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Space") {
+        if (!isPlaying) {
+          startGame();
+        } else {
+          jump();
+        }
+      }
+    });
+  </script>
+</body>
+</html>
